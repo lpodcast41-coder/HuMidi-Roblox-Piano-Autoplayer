@@ -179,39 +179,10 @@ fn check_macos_accessibility() -> bool {
     true
 }
 
-pub struct EnigoDriver {
-    enigo: Enigo,
-    platform: Platform,
-}
+#[cfg(target_os = "macos")]
+fn run_on_main_sync<R: Send>(f: impl FnOnce() -> R + Send) -> R {
+    use std::ffi::{c_int, c_void};
 
-impl EnigoDriver {
-    pub fn new() -> Result<Self, BuildDriverError> {
-        let platform = Platform::current();
-        check_platform_permission(platform, check_macos_accessibility)?;
-        let settings = Settings {
-            open_prompt_to_get_permissions: false,
-            ..Settings::default()
-        };
-        let enigo = Enigo::new(&settings).map_err(BuildDriverError::Enigo)?;
-        Ok(EnigoDriver { enigo, platform })
-    }
-}
-
-impl KeyboardDriver for EnigoDriver {
-    fn press(&mut self, key: Key) -> KeyActionResult {
-        let resolved = resolve_enigo_key(key, self.platform);
-        self.enigo
-            .key(resolved, Direction::Press)
-            .map_err(|e| KeyActionError(e.to_string()))
-    }
-
-    fn release(&mut self, key: Key) -> KeyActionResult {
-        let resolved = resolve_enigo_key(key, self.platform);
-        self.enigo
-            .key(resolved, Direction::Release)
-            .map_err(|e| KeyActionError(e.to_string()))
-    }
-}
-
-#[cfg(test)]
-mod tests;
+    #[link(name = "System")]
+    extern "C" {
+        static _dispatch_main_q: c_void;
